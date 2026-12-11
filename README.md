@@ -48,7 +48,7 @@ Attach or point Claude to a PDF and ask, for example:
 
 > Mach aus den deutschen Dialogen in Kapitel5.pdf eine MP3
 
-- **First use takes a few minutes:** Claude installs the Python packages and downloads 2 voices (about 160 MB). This needs internet access from Claude's code environment. If the download is blocked, check the network setting under **Settings > Capabilities**.
+- **First use takes a few minutes:** Claude installs the Python packages and downloads 2 voices (about 160 MB). The voices come only from GitHub release pages (no Hugging Face), so Claude's code environment must be able to reach `github.com`, `release-assets.githubusercontent.com` and `pypi.org`. If the first source fails, a second GitHub source is tried automatically. If both are blocked, allow these hosts in the network setting under **Settings > Capabilities**.
 - **More voices:** ask Claude to "install all voices" to get 3 male and 3 female voices (about 430 MB), so more speakers sound different.
 - **Result:** Claude tells you where the MP3 is and which voice each speaker got. In claude.ai, download the MP3 from the chat.
 - **Settings:** speed and pauses come from `references/config.md` inside the skill. You can also just ask, e.g. "make it slower" or "longer pauses between speakers".

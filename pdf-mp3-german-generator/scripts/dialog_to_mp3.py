@@ -42,12 +42,13 @@ from piper import PiperVoice, SynthesisConfig  # noqa: E402
 
 # Voice pools, in the order they are handed out. The first voice of each
 # gender is installed by default; setup_voices.sh --all installs all of them.
+# thorsten-low is only installed when thorsten-medium can't be downloaded.
 VOICES = {
-    "m": ["thorsten-medium", "karlsson-low", "pavoque-low"],
+    "m": ["thorsten-medium", "karlsson-low", "pavoque-low", "thorsten-low"],
     "f": ["kerstin-low", "ramona-low", "eva_k-x_low"],
 }
 LEGACY_GENDERS = {"A": "m", "B": "f"}  # old format: A| male, B| female
-SR = 22050
+SR = 22050  # sample rate of the MP3; voices with another rate are resampled
 DEFAULT_MODELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
 
 
@@ -172,6 +173,16 @@ def to_float(audio):
     return a.astype(np.float32)
 
 
+def resample(audio, rate):
+    """Convert audio from rate to SR (the "low" voices speak at 16000 Hz)."""
+    if rate == SR or audio.size == 0:
+        return audio
+    n = int(round(audio.size * SR / rate))
+    old_times = np.arange(audio.size) / rate
+    new_times = np.arange(n) / SR
+    return np.interp(new_times, old_times, audio).astype(np.float32)
+
+
 def silence(seconds):
     return np.zeros(int(SR * seconds), dtype=np.float32)
 
@@ -217,7 +228,8 @@ def main():
         v = models[speaker_voices[speaker.lower()]]
         for sentence in v.phonemize(text):
             ids = v.phonemes_to_ids(fix_phonemes(sentence))
-            chunks.append(to_float(v.phoneme_ids_to_audio(ids, cfg)))
+            audio = to_float(v.phoneme_ids_to_audio(ids, cfg))
+            chunks.append(resample(audio, v.config.sample_rate))
             chunks.append(silence(args.sentence_gap))
         chunks.append(silence(args.turn_gap))
 
