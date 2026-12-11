@@ -1,0 +1,28 @@
+# Generated audio
+*.mp3
+*.wav
+
+# Test inputs and outputs
+tools/output/
+tools/samples/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Packaged skills
+*.skill
+*.zip
+dist/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
+/.vs
+
+# Downloaded voice models
+models/

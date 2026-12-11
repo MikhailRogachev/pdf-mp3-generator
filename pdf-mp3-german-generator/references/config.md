@@ -1,0 +1,4 @@
+--speed: 1
+--turn-gap: 0.9
+--sentence-gap: 1
+--output_folder: output
