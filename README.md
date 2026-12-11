@@ -18,10 +18,43 @@ pdf-mp3-german-generator/      the skill (this folder is what gets packaged)
   scripts/setup_voices.sh      installs Python packages and voice models
 tools/                         development helpers, not packaged
   pdf-mp3-german-skill-validator.py
+  package_skill.py
 tests/                         pytest tests
 ```
 
-## Setup
+## For users: download and install
+
+### 1. Download
+
+Go to the repository's **Releases** page on GitHub (right side of the main page, or `/releases` after the repository URL). Open the latest release and download **`pdf-mp3-german-generator.zip`** from its Assets. Don't unzip it if you use claude.ai.
+
+### 2. Install
+
+**claude.ai (web, desktop or mobile app)**
+1. Turn on **Settings > Capabilities > Code execution and file creation** (called "Create and edit files" in newer layouts). Skills need it.
+2. Click **Plugins** in the sidebar (or go to claude.ai/plugins), click **Add**, then **Upload plugin**, and choose the zip. In older layouts: **Customize > Skills**, **+**, **Create skill**, **Upload a skill**.
+3. The skill appears in your list. Make sure it is switched on.
+
+**Claude Code**
+1. Unzip the file into your personal skills folder, so you get `~/.claude/skills/pdf-mp3-german-generator/SKILL.md` (on Windows: `%USERPROFILE%\.claude\skills\...`).
+2. Start a new Claude Code session. The skill is picked up automatically.
+3. Claude Code runs the scripts on your computer, so you need Python 3, `bash` (WSL or Git Bash on Windows), `ffmpeg` and `pdftotext`.
+
+### 3. Use it
+
+Attach or point Claude to a PDF and ask, for example:
+
+> Convert the German parts of lesson3.pdf to MP3
+
+> Mach aus den deutschen Dialogen in Kapitel5.pdf eine MP3
+
+- **First use takes a few minutes:** Claude installs the Python packages and downloads 2 voices (about 160 MB). This needs internet access from Claude's code environment. If the download is blocked, check the network setting under **Settings > Capabilities**.
+- **More voices:** ask Claude to "install all voices" to get 3 male and 3 female voices (about 430 MB), so more speakers sound different.
+- **Result:** Claude tells you where the MP3 is and which voice each speaker got. In claude.ai, download the MP3 from the chat.
+- **Settings:** speed and pauses come from `references/config.md` inside the skill. You can also just ask, e.g. "make it slower" or "longer pauses between speakers".
+- Only German text is voiced. Instructions, headings, page numbers and translations are skipped. Scanned PDFs without a text layer can't be read.
+
+## Setup (development)
 
 Requirements: Python 3, `bash`, `ffmpeg` and `pdftotext` (poppler). On Windows, use WSL or Git Bash for the shell script.
 
@@ -40,11 +73,7 @@ For development, also install pytest: `pip install pytest`.
 
 ### With Claude
 
-Package the `pdf-mp3-german-generator` folder as a skill (remove any `__pycache__` folders first), then ask Claude, for example:
-
-> Convert the German parts of lesson3.pdf to MP3
-
-Claude extracts the German text, writes a dialog file, runs the script and tells you where the MP3 is and which voice each speaker got. Speed, pauses and the output folder come from `references/config.md`.
+Install the released zip as described in [For users](#for-users-download-and-install), or test your local changes by building the zip yourself (see [Packaging](#packaging)) and uploading `dist/pdf-mp3-german-generator.zip` the same way.
 
 ### Running the script directly
 
@@ -79,3 +108,24 @@ python tools/pdf-mp3-german-skill-validator.py pdf-mp3-german-generator   # stat
 python -m pytest -v                                                       # all tests
 python -m pytest -m slow                                                  # end-to-end test only, needs the voices
 ```
+
+### Packaging
+
+```bash
+python tools/package_skill.py pdf-mp3-german-generator
+```
+
+This runs the validator first and stops if it finds errors. Then it creates `dist/pdf-mp3-german-generator.zip`, with the skill folder at the top of the zip. Voice models, `__pycache__`, generated MP3/WAV files and `*.dialog.txt` files are left out. The skill installs the voices on first use (step 2 in SKILL.md). `dist/` is ignored by git. Use `--out <folder>` to write the zip somewhere else.
+
+### Releasing
+
+Releases are built on GitHub by `.github/workflows/release.yml`. To publish a new version:
+
+```bash
+git checkout master
+git pull
+git tag v1.0
+git push origin v1.0
+```
+
+Pushing a tag that starts with `v` starts the workflow. It runs the tests, packages the skill and creates a GitHub Release named after the tag, with `pdf-mp3-german-generator.zip` attached. Users download the zip from the repository's Releases page. If a step fails, no release is created; see the Actions tab for the log.

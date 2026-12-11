@@ -10,12 +10,14 @@ Sections:
     2. Validator on broken skills (built in a temporary folder)
     3. dialog_to_mp3.py unit tests: dialog format and voice choice (no voices needed)
     4. End-to-end: dialog file -> MP3 (skipped if the models are missing)
+    5. Packaging: tools/package_skill.py
 """
 import importlib.util
 import shutil
 import subprocess
 import sys
 import types
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -23,6 +25,7 @@ import pytest
 # Paths are built from this file's location, so the tests work from any folder.
 ROOT = Path(__file__).resolve().parent.parent
 VALIDATOR = ROOT / "tools" / "pdf-mp3-german-skill-validator.py"
+PACKAGER = ROOT / "tools" / "package_skill.py"
 SKILL = ROOT / "pdf-mp3-german-generator"
 SCRIPTS = SKILL / "scripts"
 MODELS = SCRIPTS / "models"
@@ -309,3 +312,57 @@ def test_dialog_to_mp3_end_to_end(tmp_path):
     assert not (mp3.parent / "test.tmp.wav").exists()           # temp WAV was cleaned up
     for speaker in ("Anna", "Tom", "Herr Weber"):              # each speaker got a voice
         assert f"{speaker}: " in result.stdout
+
+
+# ------------------------------------------------------------ 5. packaging
+
+def run_packager(folder, out_dir):
+    return subprocess.run(
+        [sys.executable, str(PACKAGER), str(folder), "--out", str(out_dir)],
+        capture_output=True, text=True,
+    )
+
+
+def zip_names(zip_path):
+    with zipfile.ZipFile(zip_path) as zf:
+        return zf.namelist()
+
+
+def test_package_real_skill(tmp_path):
+    result = run_packager(SKILL, tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    names = zip_names(tmp_path / "pdf-mp3-german-generator.zip")
+    # the skill folder is at the top of the zip
+    assert "pdf-mp3-german-generator/SKILL.md" in names
+    assert "pdf-mp3-german-generator/scripts/dialog_to_mp3.py" in names
+    assert "pdf-mp3-german-generator/scripts/setup_voices.sh" in names
+    assert all(name.startswith("pdf-mp3-german-generator/") for name in names)
+
+
+def test_package_skips_junk(tmp_path):
+    folder = make_skill(tmp_path)
+    junk = [
+        "scripts/models/voice/voice.onnx",    # downloaded voice model
+        "scripts/__pycache__/tool.cpython-313.pyc",
+        "lesson3.dialog.txt",
+        "lesson3.mp3",
+        "Thumbs.db",
+    ]
+    for path in junk + ["scripts/tool.py"]:
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text("x = 1\n", encoding="utf-8")
+
+    result = run_packager(folder, tmp_path / "dist")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    names = zip_names(tmp_path / "dist" / "test-skill.zip")
+    assert sorted(names) == ["test-skill/SKILL.md", "test-skill/scripts/tool.py"]
+
+
+def test_package_stops_when_validation_fails(tmp_path):
+    folder = make_skill(tmp_path, frontmatter="name: Bad_Name\ndescription: x")
+    result = run_packager(folder, tmp_path / "dist")
+    assert result.returncode == 1
+    assert "nothing was packaged" in result.stdout
+    assert not (tmp_path / "dist").exists()

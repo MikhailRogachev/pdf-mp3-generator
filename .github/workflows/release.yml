@@ -1,0 +1,45 @@
+# Builds the skill zip and publishes it as a GitHub Release.
+#
+# Runs when a version tag is pushed, for example:
+#   git tag v1.0
+#   git push origin v1.0
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"            # only tags that start with "v"
+
+permissions:
+  contents: write       # needed to create the release and upload the zip
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # 1. Get the code at the tagged commit
+      - uses: actions/checkout@v5
+
+      # 2. Install Python and pytest
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+
+      # 3. Run the tests. The slow end-to-end test is skipped automatically,
+      #    because the voice models are not downloaded here.
+      - run: python -m pytest -v
+
+      # 4. Validate and package the skill into dist/pdf-mp3-german-generator.zip
+      - run: python tools/package_skill.py pdf-mp3-german-generator
+
+      # 5. Create the release for this tag and attach the zip.
+      #    gh is the GitHub command line tool, already installed on the runner.
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          gh release create "${{ github.ref_name }}"
+          dist/pdf-mp3-german-generator.zip
+          --title "${{ github.ref_name }}"
+          --generate-notes
