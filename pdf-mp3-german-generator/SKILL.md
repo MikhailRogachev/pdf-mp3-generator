@@ -20,7 +20,7 @@ Paths below (`scripts/`, `references/`) are relative to this skill's folder, not
      - --turn-gap: 1
      - --sentence-gap: 0.9
      - --output_folder: output
-2. **Setup.** The skill verifies that the voice models exist in `scripts/models/`. If the models don't exist, it runs `bash "<skill folder>/scripts/setup_voices.sh"`, where `<skill folder>` is the full path to this skill's folder. This installs 1 male and 1 female voice (about 160 MB). Run it with `--all` instead to install 3 male and 3 female voices (about 430 MB), only if the user asks for more voices.
+2. **Setup.** The skill verifies that the voice models exist in `scripts/models/`. If the models don't exist, it runs `bash "<skill folder>/scripts/setup_voices.sh"`, where `<skill folder>` is the full path to this skill's folder. This installs 1 male and 1 female voice (about 160 MB). Run it with `--all` instead to install 3 male and 3 female voices (about 430 MB), only if the user asks for more voices. The voices are downloaded from GitHub release pages only (not Hugging Face), so the sandbox needs access to `github.com`, `release-assets.githubusercontent.com` and `pypi.org`. If the first source fails, the script falls back to Piper's own GitHub release (with `thorsten-low` instead of `thorsten-medium`); do not try other download sites. If both fail, tell the user which hosts must be allowed.
 3. **Input.** The skill takes a PDF file as input from the current folder, selected by name.
    - The file name can be given with or without the `.pdf` extension.
 4. The skill reads the PDF file and extracts the German text.

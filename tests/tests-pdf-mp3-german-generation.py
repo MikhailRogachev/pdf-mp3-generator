@@ -228,9 +228,10 @@ def test_assign_voices_without_gender_alternates(dialog):
 
 
 def test_assign_voices_reuses_when_pool_runs_out(dialog, capsys):
-    men = [(f"Mann{i}", "m", "...") for i in range(len(dialog.VOICES["m"]) + 1)]
+    count = len(dialog.VOICES["m"])                     # one more man than male voices
+    men = [(f"Mann{i}", "m", "...") for i in range(count + 1)]
     voices, _ = dialog.assign_voices(men)
-    assert voices["mann3"] == dialog.VOICES["m"][0]     # wraps around to the first voice
+    assert voices[f"mann{count}"] == dialog.VOICES["m"][0]   # wraps around to the first voice
     assert "shares a voice" in capsys.readouterr().err
 
 
@@ -269,8 +270,24 @@ def read_setup_list(variable):
 
 
 def test_setup_all_matches_script_voices(dialog):
-    # setup_voices.sh --all must download exactly the voices the script can hand out
-    assert sorted(read_setup_list("ALL_NAMES")) == sorted(dialog.VOICES["m"] + dialog.VOICES["f"])
+    # setup_voices.sh --all must download exactly the voices the script can hand out,
+    # except thorsten-low, which is only the fallback for thorsten-medium
+    script_voices = dialog.VOICES["m"] + dialog.VOICES["f"]
+    script_voices.remove("thorsten-low")
+    assert sorted(read_setup_list("ALL_NAMES")) == sorted(script_voices)
+
+
+def test_fallback_voice_is_usable(dialog):
+    # if only the fallback voice is installed, the script can still use it
+    assert "thorsten-low" in dialog.VOICES["m"]
+
+
+def test_resample_changes_rate_not_duration(dialog):
+    np = pytest.importorskip("numpy")          # needs the real numpy
+    one_second = np.zeros(16000, dtype=np.float32)
+    assert dialog.resample(one_second, 16000).size == dialog.SR   # still one second
+    same = np.ones(100, dtype=np.float32)
+    assert dialog.resample(same, dialog.SR) is same               # nothing to do
 
 
 def test_setup_default_is_first_male_and_female(dialog):
