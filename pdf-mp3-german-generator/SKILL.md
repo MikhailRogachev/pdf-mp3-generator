@@ -20,7 +20,7 @@ Paths below (`scripts/`, `references/`) are relative to this skill's folder, not
      - --turn-gap: 1
      - --sentence-gap: 0.9
      - --output_folder: output
-2. **Setup.** The skill verifies that the voice models exist in `scripts/models/`. If the models don't exist, it runs `bash "<skill folder>/scripts/setup_voices.sh"`, where `<skill folder>` is the full path to this skill's folder.
+2. **Setup.** The skill verifies that the voice models exist in `scripts/models/`. If the models don't exist, it runs `bash "<skill folder>/scripts/setup_voices.sh"`, where `<skill folder>` is the full path to this skill's folder. This installs 1 male and 1 female voice (about 160 MB). Run it with `--all` instead to install 3 male and 3 female voices (about 430 MB), only if the user asks for more voices.
 3. **Input.** The skill takes a PDF file as input from the current folder, selected by name.
    - The file name can be given with or without the `.pdf` extension.
 4. The skill reads the PDF file and extracts the German text.
@@ -30,10 +30,12 @@ Paths below (`scripts/`, `references/`) are relative to this skill's folder, not
    - Skip: headings, page numbers, exercise numbers, German exercise instructions (e.g. "Hören Sie…", "Lesen Sie…"), and translations into other languages.
    - Speaker labels such as "Anna:" are not voiced, but the line after the label is kept and used to tell the speakers apart.
 5. If the text doesn't contain any German text, the skill will inform the user and exit.
-6. **Dialog file.** Write the German text to `<pdf name>.dialog.txt` in the working folder (UTF-8, one turn per line). Start each line with the speaker letter and `|`:
-   - `A|` for the first (male) voice, `B|` for the second (female) voice.
-   - Example: `A|Hallo, wie geht es dir?` then `B|Danke, gut.`
-   - If there is only one actor, start every line with `A|`.
-7. **Generate.** Run the script with the values from Settings:
-   - `python3 "<skill folder>/scripts/dialog_to_mp3.py" "<pdf name>.dialog.txt" "<pdf name>.mp3" --speed <speed> --turn-gap <turn gap> --sentence-gap <sentence gap>`
-8. **Result.** Tell the user the name of the MP3 file that was created, then delete `<pdf name>.dialog.txt`. If the script fails, show its error message and keep the dialog file so it can be checked.
+6. **Dialog file.** Write the German text to `<pdf name>.dialog.txt` in the working folder (UTF-8, one turn per line). Each line is `Speaker/g|Text`:
+   - `Speaker` is the speaker's name from the PDF (e.g. `Anna`, `Herr Weber`). Use the same name for all of that speaker's lines.
+   - `/g` is the voice gender: `/m` for male, `/f` for female. Decide it from the name or the context, and write it on the speaker's first line at least.
+   - Example: `Anna/f|Hallo Tom, wie geht es dir?` then `Tom/m|Danke, gut.`
+   - For a reading passage with no speakers, use one narrator for every line, e.g. `Erzähler/m|…`.
+   - The script gives every speaker a different installed voice of their gender. With the default setup (1 male, 1 female voice), speakers of the same gender share a voice; the script prints a warning but still creates the MP3.
+7. **Generate.** Run the script with the values from Settings. It creates the output folder if needed:
+   - `python3 "<skill folder>/scripts/dialog_to_mp3.py" "<pdf name>.dialog.txt" "<output folder>/<pdf name>.mp3" --speed <speed> --turn-gap <turn gap> --sentence-gap <sentence gap>`
+8. **Result.** Tell the user the path of the MP3 file and which voice each speaker got (the script prints `Speaker: voice` for each), then delete `<pdf name>.dialog.txt`. If the script fails, show its error message and keep the dialog file so it can be checked. If it reports a missing voice, run `setup_voices.sh` (step 2) and try again.
