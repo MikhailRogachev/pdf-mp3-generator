@@ -19,6 +19,7 @@ pdf-mp3-german-generator/      the skill (this folder is what gets packaged)
 tools/                         development helpers, not packaged
   pdf-mp3-german-skill-validator.py
   package_skill.py
+  next_version.py
 tests/                         pytest tests
 ```
 
@@ -119,13 +120,19 @@ This runs the validator first and stops if it finds errors. Then it creates `dis
 
 ### Releasing
 
-Releases are built on GitHub by `.github/workflows/release.yml`. To publish a new version:
+Releases are built on GitHub by `.github/workflows/release.yml`. You never create tags yourself: the workflow picks the next version from the existing tags (`tools/next_version.py`), runs the tests, packages the skill and creates a GitHub Release with `pdf-mp3-german-generator.zip` attached.
+
+| How | Version | Example |
+|---|---|---|
+| Merge a PR into `master` | next **major**, automatic | v2.1 → v3.0 |
+| Run the workflow on any other branch | next **minor**, marked as pre-release | v2.1 → v2.2 |
+
+Run it on a branch with one command (needs the GitHub CLI, `gh`):
 
 ```bash
-git checkout master
-git pull
-git tag v1.0
-git push origin v1.0
+gh workflow run release.yml --ref my-branch
 ```
 
-Pushing a tag that starts with `v` starts the workflow. It runs the tests, packages the skill and creates a GitHub Release named after the tag, with `pdf-mp3-german-generator.zip` attached. Users download the zip from the repository's Releases page. If a step fails, no release is created; see the Actions tab for the log.
+or on GitHub: **Actions > Release > Run workflow**, then choose the branch.
+
+The version always counts up from the highest tag in the repository, so after v3.0 a branch release is v3.1. Run on `master` by hand, the workflow makes a major release, the same as a merge. Pushing your own tag no longer starts a release. If a step fails, no tag or release is created; see the Actions tab for the log.

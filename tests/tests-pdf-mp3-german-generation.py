@@ -11,6 +11,7 @@ Sections:
     3. dialog_to_mp3.py unit tests: dialog format and voice choice (no voices needed)
     4. End-to-end: dialog file -> MP3 (skipped if the models are missing)
     5. Packaging: tools/package_skill.py
+    6. Release versions: tools/next_version.py
 """
 import importlib.util
 import shutil
@@ -387,3 +388,31 @@ def test_package_stops_when_validation_fails(tmp_path):
     assert result.returncode == 1
     assert "nothing was packaged" in result.stdout
     assert not (tmp_path / "dist").exists()
+
+
+# ------------------------------------------------------ 6. release versions
+
+@pytest.fixture
+def versions():
+    """Import tools/next_version.py as a module."""
+    spec = importlib.util.spec_from_file_location("next_version", ROOT / "tools" / "next_version.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("tags, kind, expected", [
+    (["v1.0", "v2.1"],          "minor", "v2.2"),   # release from a branch
+    (["v1.0", "v2.1"],          "major", "v3.0"),   # PR merged to master
+    (["v2.1", "v2.10", "v2.9"], "minor", "v2.11"),  # numbers, not text: 10 > 9
+    (["v3.0", "v2.4"],          "minor", "v3.1"),   # after v3.0, branch releases are v3.x
+    (["v2.1", "test", "v2"],    "minor", "v2.2"),   # other tags are ignored
+    ([],                        "major", "v1.0"),   # first release
+])
+def test_next_version(versions, tags, kind, expected):
+    assert versions.next_version(tags, kind) == expected
+
+
+def test_next_version_rejects_unknown_kind(versions):
+    with pytest.raises(ValueError):
+        versions.next_version(["v1.0"], "patch")
