@@ -283,7 +283,11 @@ def test_fallback_voice_is_usable(dialog):
 
 
 def test_resample_changes_rate_not_duration(dialog):
-    np = pytest.importorskip("numpy")          # needs the real numpy
+    # The dialog fixture replaces numpy with an empty stand-in when it is not
+    # installed (as on GitHub Actions), so skip unless the real numpy is loaded.
+    np = dialog.np
+    if not hasattr(np, "zeros"):
+        pytest.skip("needs numpy")
     one_second = np.zeros(16000, dtype=np.float32)
     assert dialog.resample(one_second, 16000).size == dialog.SR   # still one second
     same = np.ones(100, dtype=np.float32)
