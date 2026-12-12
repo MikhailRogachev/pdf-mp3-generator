@@ -1,24 +1,38 @@
 # Builds the skill zip and publishes it as a GitHub Release.
 #
-# Runs when a version tag is pushed, for example:
-#   git tag v1.0
-#   git push origin v1.0
+# Two ways to start it:
+#   1. Merge a PR into master       -> automatic release, next MAJOR version (v2.1 -> v3.0)
+#   2. Run it by hand on any branch -> next MINOR version (v2.1 -> v2.2), marked as pre-release
+#        gh workflow run release.yml --ref <branch>
+#      or Actions tab > Release > "Run workflow" > choose the branch.
+#      Run by hand on master, it makes a major release, like a merge.
+#
+# The version is worked out by tools/next_version.py from the existing tags,
+# so you never create tags yourself.
 name: Release
 
 on:
   push:
-    tags:
-      - "v*"            # only tags that start with "v"
+    branches: [master]   # a merged PR is a push to master
+  workflow_dispatch:     # the "Run workflow" button / gh workflow run
 
 permissions:
-  contents: write       # needed to create the release and upload the zip
+  contents: write        # needed to create the tag, the release and upload the zip
+
+concurrency:
+  group: release         # one release at a time, so two runs never pick the same version
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ github.ref_name }}
     steps:
-      # 1. Get the code at the tagged commit
+      # 1. Get the code, with all tags (needed to find the latest version)
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       # 2. Install Python and pytest
       - uses: actions/setup-python@v6
@@ -33,13 +47,26 @@ jobs:
       # 4. Validate and package the skill into dist/pdf-mp3-german-generator.zip
       - run: python tools/package_skill.py pdf-mp3-german-generator
 
-      # 5. Create the release for this tag and attach the zip.
-      #    gh is the GitHub command line tool, already installed on the runner.
+      # 5. Pick the version: major on master, minor on any other branch
+      - name: Choose version
+        id: version
+        run: |
+          if [ "$BRANCH" = "master" ]; then kind=major; else kind=minor; fi
+          tag="$(python tools/next_version.py "$kind")"
+          echo "Next release: $tag ($kind, branch $BRANCH)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      # 6. Create the tag and the release at this commit, and attach the zip.
+      #    Releases from other branches are marked as pre-releases, so the
+      #    "Latest" release on GitHub is always the one from master.
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: >
-          gh release create "${{ github.ref_name }}"
-          dist/pdf-mp3-german-generator.zip
-          --title "${{ github.ref_name }}"
-          --generate-notes
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          extra=""
+          if [ "$BRANCH" != "master" ]; then extra="--prerelease"; fi
+          gh release create "$TAG" dist/pdf-mp3-german-generator.zip \
+            --target "$GITHUB_SHA" \
+            --title "$TAG ($BRANCH)" \
+            --generate-notes $extra
